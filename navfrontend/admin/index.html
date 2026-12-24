@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>导航网站后台管理</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; }
+    :root { --primary: #409eff; --sidebar: #2f4050; --sidebar-hover: #293846; --text: #333; --bg: #f3f3f4; --card: #fff; --border: #e6e6e6; }
+    .dark-mode { --text: #eee; --bg: #1a1a1a; --card: #2d2d2d; --border: #444; }
+    body { background: var(--bg); color: var(--text); display: flex; height: 100vh; overflow: hidden; }
+    .sidebar { width: 220px; background: var(--sidebar); color: white; height: 100%; position: fixed; left: 0; top: 0; overflow-y: auto; }
+    .logo { padding: 20px; text-align: center; font-size: 18px; font-weight: bold; background: var(--primary); }
+    .menu { list-style: none; margin-top: 10px; }
+    .menu li { padding: 14px 20px; cursor: pointer; transition: 0.2s; display: flex; align-items: center; gap: 10px; }
+    .menu li:hover, .menu li.active { background: var(--sidebar-hover); border-left: 4px solid var(--primary); }
+    .main { flex: 1; margin-left: 220px; display: flex; flex-direction: column; overflow: hidden; }
+    .header { height: 60px; background: var(--card); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; padding: 0 20px; }
+    .header-title { font-size: 16px; font-weight: 600; }
+    .header-tools { display: flex; gap: 15px; align-items: center; }
+    .theme-btn { cursor: pointer; font-size: 18px; }
+    .content { flex: 1; padding: 20px; overflow-y: auto; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .card { background: var(--card); border-radius: 8px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 20px; }
+    .card-title { font-size: 16px; font-weight: 600; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+    .chart-box { width: 100%; max-width: 500px; height: 350px; margin: 0 auto; }
+    .table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    .table th, .table td { padding: 12px; text-align: left; border-bottom: 1px solid var(--border); }
+    .table th { background: rgba(64,158,255,0.1); }
+    .btn { padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; transition: 0.2s; font-size: 13px; }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-danger { background: #f56c6c; color: white; }
+    .btn-success { background: #67c23a; color: white; }
+    .btn:hover { opacity: 0.85; }
+    .form-group { margin-bottom: 15px; }
+    .form-group label { display: block; margin-bottom: 5px; font-size: 14px; }
+    .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 4px; background: var(--card); color: var(--text); }
+    .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; }
+    .modal.show { display: flex; }
+    .modal-content { background: var(--card); border-radius: 8px; padding: 25px; width: 90%; max-width: 500px; max-height: 80vh; overflow-y: auto; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .modal-close { cursor: pointer; font-size: 20px; }
+    .actions { display: flex; gap: 8px; }
+    .badge { padding: 3px 8px; border-radius: 4px; font-size: 12px; }
+    .badge-success { background: #67c23a; color: white; }
+    .badge-danger { background: #f56c6c; color: white; }
+    .badge-info { background: #909399; color: white; }
+    .sub-group { background: rgba(64,158,255,0.05); }
+    .search-group-card { background: var(--card); border-radius: 8px; padding: 15px; margin-bottom: 20px; border: 1px solid var(--border); }
+    .search-group-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+    .search-group-title { font-size: 16px; font-weight: 600; color: var(--text); }
+    .search-engines-table { width: 100%; border-collapse: collapse; }
+    .search-engines-table th, .search-engines-table td { padding: 10px; text-align: left; border-bottom: 1px solid var(--border); }
+    .search-engines-table th { background: rgba(64,158,255,0.05); font-size: 13px; }
+    .search-engine-name { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    @media (max-width: 768px) { .sidebar { width: 60px; } .sidebar span, .logo span { display: none; } .main { margin-left: 60px; } .menu li { justify-content: center; padding: 14px 0; } }
+  </style>
+</head>
+<body>
+  <div class="sidebar">
+    <div class="logo"><i class="fa fa-compass"></i> <span>导航后台</span></div>
+    <ul class="menu">
+      <li class="active" data-page="overview"><i class="fa fa-dashboard"></i> <span>概览</span></li>
+      <li data-page="group"><i class="fa fa-th"></i> <span>分组管理</span></li>
+      <li data-page="search"><i class="fa fa-search"></i> <span>搜索管理</span></li>
+      <li data-page="link"><i class="fa fa-link"></i> <span>链接管理</span></li>
+    </ul>
+  </div>
+
+  <div class="main">
+    <div class="header">
+      <div class="header-title" id="page-title">数据概览</div>
+      <div class="header-tools">
+        <button class="btn btn-primary" onclick="exportData()"><i class="fa fa-download"></i> 导出JSON</button>
+        <button class="btn btn-success" onclick="document.getElementById('importFile').click()"><i class="fa fa-upload"></i> 导入JSON</button>
+        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+        <div class="theme-btn" id="theme-toggle"><i class="fa fa-moon-o"></i></div>
+        <button class="btn btn-danger" onclick="logout()"><i class="fa fa-sign-out"></i> 退出</button>
+      </div>
+    </div>
+
+    <div class="content">
+      <!-- 概览页 -->
+      <div class="page active" id="overview">
+        <div class="card">
+          <div class="card-title">各分组链接数量统计</div>
+          <div class="chart-box"><canvas id="groupChart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">数据统计</div>
+          <div style="display:flex;gap:20px;flex-wrap:wrap;">
+            <div style="flex:1;min-width:150px;padding:15px;background:rgba(64,158,255,0.1);border-radius:8px;text-align:center;">
+              <div style="font-size:24px;font-weight:bold;color:var(--primary);" id="stat-groups">0</div>
+              <div style="font-size:12px;color:var(--text);">分组数量</div>
+            </div>
+            <div style="flex:1;min-width:150px;padding:15px;background:rgba(103,194,58,0.1);border-radius:8px;text-align:center;">
+              <div style="font-size:24px;font-weight:bold;color:#67c23a;" id="stat-links">0</div>
+              <div style="font-size:12px;color:var(--text);">链接总数</div>
+            </div>
+            <div style="flex:1;min-width:150px;padding:15px;background:rgba(230,162,60,0.1);border-radius:8px;text-align:center;">
+              <div style="font-size:24px;font-weight:bold;color:#e6a23c;" id="stat-search">0</div>
+              <div style="font-size:12px;color:var(--text);">搜索配置</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 分组管理 -->
+      <div class="page" id="group">
+        <div class="card">
+          <div class="card-title">分组列表</div>
+          <button class="btn btn-primary" style="margin-bottom:15px" onclick="showGroupModal()"><i class="fa fa-plus"></i> 新增分组</button>
+          <table class="table">
+            <tr><th>ID</th><th>分组名称</th><th>图标</th><th>父分组</th><th>链接数量</th><th>排序</th><th>操作</th></tr>
+            <tbody id="group-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 搜索管理 -->
+      <div class="page" id="search">
+        <div class="card">
+          <div class="card-title">搜索配置管理</div>
+          <button class="btn btn-primary" style="margin-bottom:15px" onclick="showSearchConfigModal()"><i class="fa fa-plus"></i> 添加搜索分组</button>
+          <div id="search-groups-container"></div>
+        </div>
+      </div>
+
+      <!-- 链接管理 -->
+      <div class="page" id="link">
+        <div class="card">
+          <div class="card-title">网站链接管理</div>
+          <button class="btn btn-primary" style="margin-bottom:15px" onclick="showLinkModal()"><i class="fa fa-plus"></i> 添加链接</button>
+          <table class="table">
+            <tr><th>ID</th><th>名称</th><th>网址</th><th>分组</th><th>状态</th><th>操作</th></tr>
+            <tbody id="link-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 分组编辑弹窗 -->
+  <div class="modal" id="groupModal">
+    <div class="modal-content">
+      <div class="modal-header"><h3 id="groupModalTitle">新增分组</h3><span class="modal-close" onclick="closeModal('groupModal')">&times;</span></div>
+      <input type="hidden" id="group-id">
+      <div class="form-group"><label>分组名称</label><input type="text" id="group-title" placeholder="请输入分组名称"></div>
+      <div class="form-group"><label>图标类名</label><input type="text" id="group-icon" placeholder="如: ti ti-star"></div>
+      <div class="form-group"><label>父分组</label><select id="group-parent"><option value="">无（顶级分组）</option></select></div>
+      <div class="form-group"><label>排序</label><input type="number" id="group-sort" value="0"></div>
+      <button class="btn btn-primary" onclick="saveGroup()">保存</button>
+    </div>
+  </div>
+
+  <!-- 搜索配置编辑弹窗 -->
+  <div class="modal" id="searchModal">
+    <div class="modal-content">
+      <div class="modal-header"><h3 id="searchModalTitle">添加搜索配置</h3><span class="modal-close" onclick="closeModal('searchModal')">&times;</span></div>
+      <input type="hidden" id="search-id">
+      <div class="form-group"><label>配置名称</label><input type="text" id="search-group-name" placeholder="如: 搜索"></div>
+      <div class="form-group"><label>排序</label><input type="number" id="search-sort" value="0"></div>
+      <button class="btn btn-primary" onclick="saveSearchConfig()">保存</button>
+    </div>
+  </div>
+
+  <!-- 搜索引擎编辑弹窗 -->
+  <div class="modal" id="searchEngineModal">
+    <div class="modal-content">
+      <div class="modal-header"><h3 id="searchEngineModalTitle">添加搜索引擎</h3><span class="modal-close" onclick="closeModal('searchEngineModal')">&times;</span></div>
+      <input type="hidden" id="search-engine-id">
+      <input type="hidden" id="search-engine-config-id">
+      <div class="form-group"><label>引擎 ID</label><input type="text" id="search-engine-engine-id" placeholder="如：type-bing"></div>
+      <div class="form-group"><label>引擎名称</label><input type="text" id="search-engine-name" placeholder="如：Bing"></div>
+      <div class="form-group"><label>搜索 URL</label><input type="text" id="search-engine-url" placeholder="https://cn.bing.com/search?q="></div>
+      <div class="form-group"><label>占位符</label><input type="text" id="search-engine-placeholder" placeholder="微软 Bing 搜索"></div>
+      <div class="form-group"><label>排序</label><input type="number" id="search-engine-sort" value="0"></div>
+      <button class="btn btn-primary" onclick="saveSearchEngine()">保存</button>
+    </div>
+  </div>
+
+  <!-- 链接编辑弹窗 -->
+  <div class="modal" id="linkModal">
+    <div class="modal-content">
+      <div class="modal-header"><h3 id="linkModalTitle">添加链接</h3><span class="modal-close" onclick="closeModal('linkModal')">&times;</span></div>
+      <input type="hidden" id="link-id">
+      <div class="form-group"><label>链接名称</label><input type="text" id="link-title" placeholder="请输入网站名称"></div>
+      <div class="form-group"><label>网址</label><input type="text" id="link-url" placeholder="https://"></div>
+      <div class="form-group"><label>描述</label><textarea id="link-desc" rows="2" placeholder="请输入描述"></textarea></div>
+      <div class="form-group"><label>所属分组</label><select id="link-group"></select></div>
+      <div class="form-group"><label>排序</label><input type="number" id="link-sort" value="0"></div>
+      <div class="form-group"><label>状态</label><select id="link-status"><option value="1">启用</option><option value="0">禁用</option></select></div>
+      <button class="btn btn-primary" onclick="saveLink()">保存</button>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE_URL = 'https://navbackend.onlylovekeli.com';
+    let authToken = localStorage.getItem('admin_token');
+
+    // 检查登录状态
+    if (!authToken) { window.location.href = 'login.html'; }
+
+    // API 请求封装
+    async function apiRequest(url, method = 'GET', data = null) {
+      const options = {
+        method,
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${authToken}` }
+      };
+      if (data && method !== 'GET') options.body = JSON.stringify(data);
+      
+      const res = await fetch(`${API_BASE_URL}${url}`, options);
+      if (res.status === 401) { localStorage.removeItem('admin_token'); window.location.href = 'login.html'; return; }
+      return res.json();
+    }
+
+    // 页面切换
+    const menuItems = document.querySelectorAll('.menu li');
+    const pages = document.querySelectorAll('.page');
+    const pageTitle = document.getElementById('page-title');
+    const titleMap = { overview: '数据概览', group: '分组管理', search: '搜索管理', link: '链接管理' };
+
+    menuItems.forEach(item => {
+      item.addEventListener('click', () => {
+        menuItems.forEach(li => li.classList.remove('active'));
+        item.classList.add('active');
+        const pageId = item.dataset.page;
+        pages.forEach(page => page.classList.remove('active'));
+        document.getElementById(pageId).classList.add('active');
+        pageTitle.textContent = titleMap[pageId];
+        // 切换页面时刷新数据
+        if (pageId === 'overview') loadOverview();
+        else if (pageId === 'group') loadGroups();
+        else if (pageId === 'search') loadSearchConfigs();
+        else if (pageId === 'link') loadLinks();
+      });
+    });
+
+    // 深色模式
+    const themeToggle = document.getElementById('theme-toggle');
+    themeToggle.addEventListener('click', () => {
+      document.body.classList.toggle('dark-mode');
+      themeToggle.querySelector('i').className = document.body.classList.contains('dark-mode') ? 'fa fa-sun-o' : 'fa fa-moon-o';
+    });
+
+    // 退出登录
+    function logout() { localStorage.removeItem('admin_token'); window.location.href = 'login.html'; }
+
+    // 加载概览数据
+    async function loadOverview() {
+      const data = await apiRequest('/api/overview');
+      if (!data) return;
+      
+      document.getElementById('stat-groups').textContent = data.groups?.length || 0;
+      document.getElementById('stat-links').textContent = data.totalLinks || 0;
+      document.getElementById('stat-search').textContent = data.searchConfigs || 0;
+
+      // 渲染扇形图
+      const ctx = document.getElementById('groupChart').getContext('2d');
+      if (window.groupChartInstance) window.groupChartInstance.destroy();
+      window.groupChartInstance = new Chart(ctx, {
+        type: 'pie',
+        data: {
+          labels: data.groups?.map(g => g.title) || [],
+          datasets: [{
+            data: data.groups?.map(g => g.link_count) || [],
+            backgroundColor: ['#409eff', '#67c23a', '#e6a23c', '#f56c6c', '#909399', '#b37feb', '#36cfc9'],
+            borderWidth: 1
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' }, title: { display: true, text: '导航分组数据分布' } }
+        }
+      });
+    }
+
+    // 加载分组列表
+    async function loadGroups() {
+      const res = await apiRequest('/api/groups');
+      const allGroups = res.data || [];
+      // 创建ID到分组的映射
+      const groupMap = {};
+      allGroups.forEach(g => groupMap[g.id] = g);
+      
+      const tbody = document.getElementById('group-table-body');
+      tbody.innerHTML = allGroups.map(g => {
+        const parentName = g.parent_id ? (groupMap[g.parent_id]?.title || '-') : '-';
+        const isSub = g.parent_id ? 'sub-group' : '';
+        return `
+        <tr class="${isSub}">
+          <td>${g.id}</td><td>${g.parent_id ? '└─ ' : ''}${g.title}</td><td>${g.icon}</td>
+          <td>${g.parent_id ? '<span class="badge badge-info">' + parentName + '</span>' : '<span class="badge">顶级</span>'}</td>
+          <td>${g.link_count}</td><td>${g.sort_order}</td>
+          <td class="actions">
+            <button class="btn btn-primary" onclick="editGroup(${g.id})">编辑</button>
+            <button class="btn btn-danger" onclick="deleteGroup(${g.id})">删除</button>
+          </td>
+        </tr>
+      `}).join('');
+    }
+
+    // 加载搜索配置（分组 + 引擎）
+    async function loadSearchConfigs() {
+      const res = await apiRequest('/api/search-configs');
+      const configs = res.data || [];
+      
+      const container = document.getElementById('search-groups-container');
+      const html = configs.map(config => `
+        <div class="search-group-card">
+          <div class="search-group-header">
+            <div>
+              <span class="search-group-title">${config.group_name}</span>
+              <span class="badge badge-info" style="margin-left:10px;">${config.engine_count || 0} 个引擎</span>
+              <span class="badge" style="margin-left:5px;">排序：${config.sort_order}</span>
+            </div>
+            <div class="actions">
+              <button class="btn btn-primary btn-sm" onclick="editSearchConfig(${config.id})"><i class="fa fa-edit"></i> 编辑分组</button>
+              <button class="btn btn-success btn-sm" onclick="showSearchEngineModal(${config.id})"><i class="fa fa-plus"></i> 添加引擎</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteSearchConfig(${config.id})"><i class="fa fa-trash"></i> 删除分组</button>
+            </div>
+          </div>
+          <table class="search-engines-table">
+            <tr><th>引擎 ID</th><th>名称</th><th>URL</th><th>占位符</th><th>排序</th><th>操作</th></tr>
+            ${config.engines ? config.engines.map(engine => `
+              <tr>
+                <td>${engine.engine_id}</td>
+                <td class="search-engine-name">${engine.name}</td>
+                <td style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${engine.url}</td>
+                <td>${engine.placeholder || '-'}</td>
+                <td>${engine.sort_order}</td>
+                <td class="actions">
+                  <button class="btn btn-primary btn-sm" onclick="editSearchEngine(${engine.id})"><i class="fa fa-edit"></i> 编辑</button>
+                  <button class="btn btn-danger btn-sm" onclick="deleteSearchEngine(${engine.id})"><i class="fa fa-trash"></i> 删除</button>
+                </td>
+              </tr>
+            `).join('') : '<tr><td colspan="6" style="text-align:center;color:#999;">暂无搜索引擎</td></tr>'}
+          </table>
+        </div>
+      `).join('');
+      
+      container.innerHTML = html;
+    }
+
+    // 加载链接列表
+    async function loadLinks() {
+      const res = await apiRequest('/api/links');
+      const groups = await apiRequest('/api/groups');
+      const groupMap = {};
+      (groups.data || []).forEach(g => groupMap[g.id] = g.title);
+      
+      const tbody = document.getElementById('link-table-body');
+      tbody.innerHTML = (res.data || []).map(l => `
+        <tr>
+          <td>${l.id}</td><td>${l.title}</td><td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${l.url}</td>
+          <td>${groupMap[l.group_id] || '-'}</td>
+          <td><span class="badge ${l.status ? 'badge-success' : 'badge-danger'}">${l.status ? '启用' : '禁用'}</span></td>
+          <td class="actions">
+            <button class="btn btn-primary" onclick="editLink(${l.id})">编辑</button>
+            <button class="btn btn-danger" onclick="deleteLink(${l.id})">删除</button>
+          </td>
+        </tr>
+      `).join('');
+
+      // 更新链接表单中的分组选择（显示层级结构）
+      const select = document.getElementById('link-group');
+      const topGroups = (groups.data || []).filter(g => !g.parent_id);
+      const childGroups = (groups.data || []).filter(g => g.parent_id);
+      
+      let options = '';
+      topGroups.forEach(g => {
+        const children = childGroups.filter(c => c.parent_id === g.id);
+        options += `<option value="${g.id}">${g.title}</option>`;
+        children.forEach(c => {
+          options += `<option value="${c.id}">└─ ${c.title}</option>`;
+        });
+      });
+      select.innerHTML = options;
+    }
+
+    // 弹窗控制
+    function showModal(id) { document.getElementById(id).classList.add('show'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+
+    // 分组操作
+    async function loadParentOptions(excludeId = null) {
+      const res = await apiRequest('/api/groups');
+      const topGroups = (res.data || []).filter(g => !g.parent_id && g.id !== excludeId);
+      const select = document.getElementById('group-parent');
+      select.innerHTML = '<option value="">无（顶级分组）</option>' + 
+        topGroups.map(g => `<option value="${g.id}">${g.title}</option>`).join('');
+    }
+
+    async function showGroupModal(id = null) {
+      document.getElementById('groupModalTitle').textContent = id ? '编辑分组' : '新增分组';
+      document.getElementById('group-id').value = '';
+      document.getElementById('group-title').value = '';
+      document.getElementById('group-icon').value = 'ti ti-star';
+      document.getElementById('group-sort').value = 0;
+      document.getElementById('group-parent').value = '';
+      await loadParentOptions();
+      showModal('groupModal');
+    }
+
+    async function editGroup(id) {
+      const res = await apiRequest('/api/groups');
+      const group = (res.data || []).find(g => g.id === id);
+      if (group) {
+        document.getElementById('group-id').value = group.id;
+        document.getElementById('group-title').value = group.title;
+        document.getElementById('group-icon').value = group.icon;
+        document.getElementById('group-sort').value = group.sort_order;
+        document.getElementById('groupModalTitle').textContent = '编辑分组';
+        // 加载父分组选项（排除自己和自己的子分组）
+        await loadParentOptions(id);
+        document.getElementById('group-parent').value = group.parent_id || '';
+        showModal('groupModal');
+      }
+    }
+
+    async function saveGroup() {
+      const id = document.getElementById('group-id').value;
+      const parentIdVal = document.getElementById('group-parent').value;
+      const data = {
+        title: document.getElementById('group-title').value,
+        icon: document.getElementById('group-icon').value,
+        sort_order: parseInt(document.getElementById('group-sort').value),
+        parent_id: parentIdVal ? parseInt(parentIdVal) : null
+      };
+      const url = id ? `/api/groups/${id}` : '/api/groups';
+      const method = id ? 'PUT' : 'POST';
+      const result = await apiRequest(url, method, data);
+      if (result.error) { alert(result.error); return; }
+      closeModal('groupModal');
+      loadGroups();
+    }
+
+    async function deleteGroup(id) {
+      if (!confirm('确定删除该分组？关联的子分组和链接也会被删除！')) return;
+      await apiRequest(`/api/groups/${id}`, 'DELETE');
+      loadGroups();
+    }
+
+    // 搜索配置操作
+    function showSearchConfigModal() {
+      document.getElementById('searchModalTitle').textContent = '添加搜索配置';
+      document.getElementById('search-id').value = '';
+      document.getElementById('search-group-name').value = '';
+      document.getElementById('search-sort').value = 0;
+      showModal('searchModal');
+    }
+    async function editSearchConfig(id) {
+      const res = await apiRequest('/api/search-configs');
+      const config = (res.data || []).find(s => s.id === id);
+      if (config) {
+        document.getElementById('search-id').value = config.id;
+        document.getElementById('search-group-name').value = config.group_name;
+        document.getElementById('search-sort').value = config.sort_order;
+        document.getElementById('searchModalTitle').textContent = '编辑搜索配置';
+        showModal('searchModal');
+      }
+    }
+    async function saveSearchConfig() {
+      const id = document.getElementById('search-id').value;
+      const data = {
+        group_name: document.getElementById('search-group-name').value,
+        sort_order: parseInt(document.getElementById('search-sort').value)
+      };
+      const url = id ? `/api/search-configs/${id}` : '/api/search-configs';
+      const method = id ? 'PUT' : 'POST';
+      await apiRequest(url, method, data);
+      closeModal('searchModal');
+      loadSearchConfigs();
+    }
+    async function deleteSearchConfig(id) {
+      if (!confirm('确定删除该搜索配置？')) return;
+      await apiRequest(`/api/search-configs/${id}`, 'DELETE');
+      loadSearchConfigs();
+    }
+
+    // 搜索引擎操作
+    function showSearchEngineModal(configId) {
+      document.getElementById('searchEngineModalTitle').textContent = '添加搜索引擎';
+      document.getElementById('search-engine-id').value = '';
+      document.getElementById('search-engine-config-id').value = configId;
+      document.getElementById('search-engine-engine-id').value = '';
+      document.getElementById('search-engine-name').value = '';
+      document.getElementById('search-engine-url').value = '';
+      document.getElementById('search-engine-placeholder').value = '';
+      document.getElementById('search-engine-sort').value = 0;
+      showModal('searchEngineModal');
+    }
+
+    async function editSearchEngine(id) {
+      // 需要先获取所有配置的引擎列表
+      const res = await apiRequest('/api/search-configs');
+      let engine = null;
+      for (const config of (res.data || [])) {
+        const found = (config.engines || []).find(e => e.id === id);
+        if (found) { engine = found; break; }
+      }
+      if (!engine) { alert('引擎未找到'); return; }
+      
+      document.getElementById('search-engine-id').value = engine.id;
+      document.getElementById('search-engine-config-id').value = engine.config_id;
+      document.getElementById('search-engine-engine-id').value = engine.engine_id;
+      document.getElementById('search-engine-name').value = engine.name;
+      document.getElementById('search-engine-url').value = engine.url;
+      document.getElementById('search-engine-placeholder').value = engine.placeholder || '';
+      document.getElementById('search-engine-sort').value = engine.sort_order;
+      document.getElementById('searchEngineModalTitle').textContent = '编辑搜索引擎';
+      showModal('searchEngineModal');
+    }
+
+    async function saveSearchEngine() {
+      const id = document.getElementById('search-engine-id').value;
+      const configId = document.getElementById('search-engine-config-id').value;
+      const data = {
+        config_id: parseInt(configId),
+        engine_id: document.getElementById('search-engine-engine-id').value,
+        name: document.getElementById('search-engine-name').value,
+        url: document.getElementById('search-engine-url').value,
+        placeholder: document.getElementById('search-engine-placeholder').value,
+        sort_order: parseInt(document.getElementById('search-engine-sort').value)
+      };
+      
+      const url = id ? `/api/search-engines/${id}` : '/api/search-engines';
+      const method = id ? 'PUT' : 'POST';
+      const result = await apiRequest(url, method, data);
+      if (result.error) { alert(result.error); return; }
+      closeModal('searchEngineModal');
+      loadSearchConfigs();
+    }
+
+    async function deleteSearchEngine(id) {
+      if (!confirm('确定删除该搜索引擎？')) return;
+      await apiRequest(`/api/search-engines/${id}`, 'DELETE');
+      loadSearchConfigs();
+    }
+
+    // 链接操作
+    function showLinkModal() {
+      document.getElementById('linkModalTitle').textContent = '添加链接';
+      document.getElementById('link-id').value = '';
+      document.getElementById('link-title').value = '';
+      document.getElementById('link-url').value = '';
+      document.getElementById('link-desc').value = '';
+      document.getElementById('link-sort').value = 0;
+      document.getElementById('link-status').value = '1';
+      showModal('linkModal');
+    }
+    async function editLink(id) {
+      const res = await apiRequest('/api/links');
+      const link = (res.data || []).find(l => l.id === id);
+      if (link) {
+        document.getElementById('link-id').value = link.id;
+        document.getElementById('link-title').value = link.title;
+        document.getElementById('link-url').value = link.url;
+        document.getElementById('link-desc').value = link.description || '';
+        document.getElementById('link-sort').value = link.sort_order;
+        document.getElementById('link-status').value = link.status;
+        // 等待分组加载后设置选中项
+        setTimeout(() => { document.getElementById('link-group').value = link.group_id; }, 100);
+        document.getElementById('linkModalTitle').textContent = '编辑链接';
+        showModal('linkModal');
+      }
+    }
+    async function saveLink() {
+      const id = document.getElementById('link-id').value;
+      const data = {
+        group_id: parseInt(document.getElementById('link-group').value),
+        title: document.getElementById('link-title').value,
+        url: document.getElementById('link-url').value,
+        description: document.getElementById('link-desc').value,
+        sort_order: parseInt(document.getElementById('link-sort').value),
+        status: parseInt(document.getElementById('link-status').value)
+      };
+      const url = id ? `/api/links/${id}` : '/api/links';
+      const method = id ? 'PUT' : 'POST';
+      await apiRequest(url, method, data);
+      closeModal('linkModal');
+      loadLinks();
+    }
+    async function deleteLink(id) {
+      if (!confirm('确定删除该链接？')) return;
+      await apiRequest(`/api/links/${id}`, 'DELETE');
+      loadLinks();
+    }
+
+    // 导出数据
+    async function exportData() {
+      const data = await apiRequest('/api/export');
+      if (!data) return;
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'data.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // 导入数据
+    async function importData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      if (!confirm('警告：导入将覆盖现有所有数据！确定要继续吗？')) {
+        event.target.value = '';
+        return;
+      }
+
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+
+        if (!data.pageData || !Array.isArray(data.pageData)) {
+          alert('无效的 JSON 格式：缺少 pageData 数组');
+          event.target.value = '';
+          return;
+        }
+
+        const res = await apiRequest('/api/import', 'POST', data);
+        if (res.error) {
+          alert('导入失败：' + res.error);
+        } else {
+          const count = res.count || 0;
+          const groups = res.groups || 0;
+          const searchConfigs = res.searchConfigs || 0;
+          alert(`导入成功！\n共导入 ${count} 个项目\n- 分组：${groups} 个\n- 搜索配置：${searchConfigs} 个`);
+          loadOverview();
+        }
+      } catch (error) {
+        alert('导入失败：' + (error.message || '未知错误'));
+        console.error('Import error:', error);
+      } finally {
+        event.target.value = '';
+      }
+    }
+
+    // 初始化加载
+    loadOverview();
+  </script>
+</body>
+</html>

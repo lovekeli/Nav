@@ -1,2 +1,2 @@
 const body = document.body;
-body.style.backgroundImage='https://api.yppp.net/api.php';
+body.style.backgroundImage='http://onlylovekeli.com/wallpaper/random';
